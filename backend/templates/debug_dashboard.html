@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitLab OAuth Security Dashboard | Enterprise Session Management</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+    
+    <!-- External Stylesheets -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Custom Stylesheet -->
+    <link rel="stylesheet" href="/static/css/dashboard.css">
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="bg-animation"></div>
+    
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <h1><i class="fas fa-shield-alt"></i> GitLab OAuth Security Dashboard</h1>
+            <p class="subtitle">Enterprise-grade Session Management & Real-time Monitoring</p>
+            <div class="status-bar">
+                <div class="status-item">
+                    <span class="status-dot online"></span>
+                    <span>System Operational</span>
+                </div>
+                <div class="status-item">
+                    <i class="fas fa-server" style="color: var(--primary-light);"></i>
+                    <span>FastAPI Backend v2.1</span>
+                </div>
+                <div class="status-item">
+                    <i class="fas fa-database" style="color: var(--success);"></i>
+                    <span>Redis Cluster Active</span>
+                </div>
+                <div class="status-item">
+                    <i class="fas fa-lock" style="color: var(--accent);"></i>
+                    <span>PKCE Enabled</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Stats Grid -->
+        <div class="stats-grid">
+            <div class="stat-card primary">
+                <div class="stat-header">
+                    <div class="stat-icon">👥</div>
+                    <span class="stat-trend up">+12%</span>
+                </div>
+                <div class="stat-value" id="totalSessions">0</div>
+                <div class="stat-label">Total Active Sessions</div>
+                <div class="stat-subtext">Across all users and devices</div>
+            </div>
+
+            <div class="stat-card success">
+                <div class="stat-header">
+                    <div class="stat-icon">✓</div>
+                    <span class="stat-trend up">Live</span>
+                </div>
+                <div class="stat-value" id="activeSessions">0</div>
+                <div class="stat-label">Healthy Sessions</div>
+                <div class="stat-subtext">Valid & non-expired tokens</div>
+            </div>
+
+            <div class="stat-card info">
+                <div class="stat-header">
+                    <div class="stat-icon">📊</div>
+                    <span class="stat-trend up">+5</span>
+                </div>
+                <div class="stat-value" id="totalEvents">0</div>
+                <div class="stat-label">Security Events</div>
+                <div class="stat-subtext">Last 24 hours activity</div>
+            </div>
+
+            <div class="stat-card warning">
+                <div class="stat-header">
+                    <div class="stat-icon">⏱</div>
+                    <span class="stat-trend">99.9%</span>
+                </div>
+                <div class="stat-value" id="uptime">0m</div>
+                <div class="stat-label">System Uptime</div>
+                <div class="stat-subtext">Since last restart</div>
+            </div>
+
+            <div class="stat-card danger" id="redisStatus">
+                <div class="stat-header">
+                    <div class="stat-icon">🗄</div>
+                    <span class="status-dot online" style="position: static; animation: none;"></span>
+                </div>
+                <div class="stat-value" style="font-size: 1.5rem; margin-top: 8px;">Connected</div>
+                <div class="stat-label">Redis Cache Status</div>
+                <div class="stat-subtext">Sub-millisecond latency</div>
+            </div>
+        </div>
+
+        <!-- Main Content Grid -->
+        <div class="main-grid">
+            <!-- Left Column: Diagram & Technical Details -->
+            <div>
+                <!-- OAuth Flow Diagram -->
+                <div class="card" style="margin-bottom: 24px;">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <i class="fas fa-project-diagram"></i>
+                            OAuth 2.0 Authorization Flow Architecture
+                        </div>
+                        <div class="tabs">
+                            <button class="tab active" onclick="switchTab('flow')">Sequence</button>
+                            <button class="tab" onclick="switchTab('technical')">Technical Deep Dive</button>
+                            <button class="tab" onclick="switchTab('security')">Security Analysis</button>
+                        </div>
+                    </div>
+                    
+                    <div class="card-body">
+                        <!-- Tab: Flow Diagram -->
+                        <div id="tab-flow" class="tab-content active">
+<div class="diagram-container" id="diagramContainer">
+<button class="fullscreen-btn" onclick="openFullscreenDiagram()" title="View Fullscreen">
+    <i class="fas fa-expand"></i>
+</button>
+                                 <pre class="mermaid">
+sequenceDiagram
+    autonumber
+    participant U as User Browser
+    participant B as FastAPI Backend
+    participant R as Redis Cache
+    participant G as GitLab OAuth Server
+
+    Note over U,G: OAuth 2.0 Authorization Code Flow with PKCE Extension (RFC 7636)
+
+    rect rgb(40, 50, 80)
+        Note right of U: Phase 1: Authorization Request
+        U->>+B: GET /api/auth/login
+        Note right of B: Generate cryptographically random state (32 bytes) + PKCE code_verifier
+        B->>B: SHA256(code_verifier) = code_challenge Base64URL encode
+        B->>R: SET pkce state EX 600
+        R-->>B: OK (TTL: 10 min)
+        B-->>-U: HTTP 302 Redirect to GitLab OAuth
+    end
+
+    rect rgb(60, 50, 40)
+        Note right of U: Phase 2: User Authorization
+        U->>+G: GET /oauth/authorize (GitLab Login)
+        Note right of G: User authenticates via GitLab credentials or SSO
+        G->>G: Validate credentials and check OAuth app permissions
+        G-->>-U: HTTP 302 Callback with auth_code and state
+    end
+
+    rect rgb(40, 80, 60)
+        Note right of U: Phase 3: Token Exchange
+        U->>+B: GET /api/auth/callback
+        B->>B: Constant-time comparison state parameter (CSRF protection)
+        B->>R: GET pkce state
+        R-->>B: code_verifier (if exists)
+        B->>+G: POST /oauth/token with code_verifier
+        Note right of G: Validate authorization code Verify PKCE code_challenge against code_verifier
+        G-->>-B: HTTP 200 OK with access_token refresh_token expires_in
+    end
+
+    rect rgb(80, 40, 70)
+        Note right of U: Phase 4: Session Creation
+        B->>+G: GET /api/v4/user with Bearer access_token
+        G-->>-B: User profile data
+        B->>B: Parse User-Agent header Extract IP and Geolocation Generate session_id (UUIDv4)
+        B->>R: HSET session data with TTL
+        R-->>B: OK
+        B-->>-U: HTTP 302 Redirect to Dashboard Set-Cookie session_id with HttpOnly Secure SameSite
+    end
+
+    Note over U,B: Authentication Complete - Session Active
+                                </pre>
+                            </div>
+                            
+                            <div style="margin-top: 20px; padding: 16px; background: rgba(99, 102, 241, 0.1); border-radius: 12px; border-left: 4px solid var(--primary);">
+                                <h4 style="color: #fff; margin-bottom: 8px; font-size: 0.95rem;"><i class="fas fa-info-circle" style="color: var(--primary-light); margin-right: 8px;"></i>Protocol Implementation Details</h4>
+                                <p style="color: var(--gray); font-size: 0.875rem; line-height: 1.6;">
+                                    This implementation follows <strong>RFC 6749</strong> (OAuth 2.0) and <strong>RFC 7636</strong> (PKCE) specifications. 
+                                    The PKCE extension prevents authorization code interception attacks, particularly crucial for public clients (SPAs, mobile apps). 
+                                    State parameter provides CSRF protection via cryptographically random nonces stored server-side with 10-minute TTL.
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Tab: Technical Details -->
+                        <div id="tab-technical" class="tab-content">
+                            <div class="tech-grid">
+                                <div class="tech-card">
+                                    <div class="tech-header">
+                                        <div class="tech-icon">🔐</div>
+                                        <div>
+                                            <div class="tech-title">PKCE (Proof Key for Code Exchange)</div>
+                                            <span class="security-badge high">High Security</span>
+                                        </div>
+                                    </div>
+                                    <div class="tech-desc">
+                                        Mitigates authorization code interception attacks by requiring a code_verifier that never leaves the client until the token exchange. The code_challenge is derived via SHA256 hash.
+                                    </div>
+                                    <div class="tech-meta">
+                                        <span><i class="fas fa-clock"></i> TTL: 10min</span>
+                                        <span><i class="fas fa-hashtag"></i> SHA-256</span>
+                                    </div>
+                                </div>
+
+                                <div class="tech-card">
+                                    <div class="tech-header">
+                                        <div class="tech-icon">🛡️</div>
+                                        <div>
+                                            <div class="tech-title">State Parameter (CSRF Protection)</div>
+                                            <span class="security-badge high">Critical</span>
+                                        </div>
+                                    </div>
+                                    <div class="tech-desc">
+                                        Cryptographically random nonce (32 bytes) bound to user's session. Prevents Cross-Site Request Forgery by ensuring the authorization response matches the original request.
+                                    </div>
+                                    <div class="tech-meta">
+                                        <span><i class="fas fa-shield-alt"></i> CSRF Token</span>
+                                        <span><i class="fas fa-random"></i> CSPRNG</span>
+                                    </div>
+                                </div>
+
+                                <div class="tech-card">
+                                    <div class="tech-header">
+                                        <div class="tech-icon">⚡</div>
+                                        <div>
+                                            <div class="tech-title">Redis Session Storage</div>
+                                            <span class="security-badge high">Performance</span>
+                                        </div>
+                                    </div>
+                                    <div class="tech-desc">
+                                        In-memory data structure store used for PKCE temporary storage and session management. Provides sub-millisecond latency for token validation and automatic TTL-based expiration.
+                                    </div>
+                                    <div class="tech-meta">
+                                        <span><i class="fas fa-bolt"></i> &lt;1ms latency</span>
+                                        <span><i class="fas fa-hourglass"></i> Auto-expiry</span>
+                                    </div>
+                                </div>
+
+                                <div class="tech-card">
+                                    <div class="tech-header">
+                                        <div class="tech-icon">🍪</div>
+                                        <div>
+                                            <div class="tech-title">Secure Cookie Configuration</div>
+                                            <span class="security-badge high">Hardened</span>
+                                        </div>
+                                    </div>
+                                    <div class="tech-desc">
+                                        Session cookies use HttpOnly (XSS protection), Secure (HTTPS-only), SameSite=Strict (CSRF protection), and appropriate Max-Age matching token expiration.
+                                    </div>
+                                    <div class="tech-meta">
+                                        <span><i class="fas fa-lock"></i> HttpOnly</span>
+                                        <span><i class="fas fa-shield-alt"></i> SameSite</span>
+                                    </div>
+                                </div>
+
+                                <div class="tech-card">
+                                    <div class="tech-header">
+                                        <div class="tech-icon">🔄</div>
+                                        <div>
+                                            <div class="tech-title">Token Lifecycle Management</div>
+                                            <span class="security-badge medium">Standard</span>
+                                        </div>
+                                    </div>
+                                    <div class="tech-desc">
+                                        Access tokens (short-lived, 2 hours) for API access. Refresh tokens (long-lived) for obtaining new access tokens without re-authentication. Both encrypted at rest in Redis.
+                                    </div>
+                                    <div class="tech-meta">
+                                        <span><i class="fas fa-key"></i> Access: 2h</span>
+                                        <span><i class="fas fa-sync"></i> Refresh: 2w</span>
+                                    </div>
+                                </div>
+
+                                <div class="tech-card">
+                                    <div class="tech-header">
+                                        <div class="tech-icon">📍</div>
+                                        <div>
+                                            <div class="tech-title">Metadata Extraction</div>
+                                            <span class="security-badge medium">Analytics</span>
+                                        </div>
+                                    </div>
+                                    <div class="tech-desc">
+                                        Comprehensive request metadata including IP geolocation, device fingerprinting via User-Agent parsing (OS, browser, device type), and geographic risk assessment.
+                                    </div>
+                                    <div class="tech-meta">
+                                        <span><i class="fas fa-map-marker-alt"></i> GeoIP</span>
+                                        <span><i class="fas fa-fingerprint"></i> Device ID</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="code-block" style="margin-top: 20px;">
+<div class="comment"># Redis Key Structure & TTL Strategy</div>
+<span class="keyword">SET</span> pkce:{state} {code_verifier} EX <span class="string">600</span>  <span class="comment"># 10 minutes</span>
+<span class="keyword">HSET</span> session:{uuid} user_id {id} access_token {encrypted} refresh_token {encrypted} 
+<span class="keyword">EXPIRE</span> session:{uuid} <span class="string">7200</span>  <span class="comment"># 2 hours (matches GitLab token expiry)</span>
+
+<div class="comment"># Security Headers Applied</div>
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Content-Security-Policy: default-src 'self'
+                            </div>
+                        </div>
+
+                        <!-- Tab: Security Analysis -->
+                        <div id="tab-security" class="tab-content">
+                            <div style="display: grid; gap: 16px;">
+                                <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 12px; padding: 20px;">
+                                    <h4 style="color: var(--success); margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+                                        <i class="fas fa-check-circle"></i> Security Strengths
+                                    </h4>
+                                    <ul style="color: var(--gray); font-size: 0.9rem; line-height: 1.8; margin-left: 20px;">
+                                        <li>PKCE prevents authorization code interception (RFC 7636 compliance)</li>
+                                        <li>State parameter mitigates CSRF attacks via cryptographically secure random generation</li>
+                                        <li>Short-lived authorization codes (single-use, 10-minute expiry)</li>
+                                        <li>Server-side session storage prevents token exposure to XSS</li>
+                                        <li>HttpOnly cookies prevent JavaScript access to session identifiers</li>
+                                        <li>Automatic session expiration synchronized with OAuth token lifecycle</li>
+                                    </ul>
+                                </div>
+
+                                <div style="background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 12px; padding: 20px;">
+                                    <h4 style="color: var(--warning); margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+                                        <i class="fas fa-exclamation-triangle"></i> Threat Model Considerations
+                                    </h4>
+                                    <ul style="color: var(--gray); font-size: 0.9rem; line-height: 1.8; margin-left: 20px;">
+                                        <li><strong>Man-in-the-Middle:</strong> Mitigated via HTTPS/TLS 1.3 + certificate pinning</li>
+                                        <li><strong>Token Theft:</strong> Limited impact due to short access token lifetime (2h)</li>
+                                        <li><strong>Session Hijacking:</strong> IP binding and device fingerprinting detection</li>
+                                        <li><strong>Replay Attacks:</strong> Single-use authorization codes with immediate Redis deletion</li>
+                                    </ul>
+                                </div>
+
+                                <div style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 12px; padding: 20px;">
+                                    <h4 style="color: var(--danger); margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+                                        <i class="fas fa-shield-virus"></i> Hardening Recommendations
+                                    </h4>
+                                    <ul style="color: var(--gray); font-size: 0.9rem; line-height: 1.8; margin-left: 20px;">
+                                        <li>Implement IP address validation for session continuity</li>
+                                        <li>Add anomaly detection for unusual login patterns (time/location)</li>
+                                        <li>Enable WebAuthn/FIDO2 for step-up authentication</li>
+                                        <li>Implement automated token rotation on suspicious activity</li>
+                                        <li>Add rate limiting on /auth/login and /auth/callback endpoints</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Auth Events Log -->
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <i class="fas fa-stream"></i>
+                            Real-time Security Event Log
+                        </div>
+                        <div class="button-group" style="display: flex; gap: 8px;">
+                            <button class="btn btn-ghost btn-sm" onclick="refreshLogs()">
+                                <i class="fas fa-sync-alt"></i> Refresh
+                            </button>
+                            <button class="btn btn-danger btn-sm" onclick="clearLogs()">
+                                <i class="fas fa-trash"></i> Clear
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="logs-container" id="eventsList">
+                            <div class="empty-state">
+                                <div class="loading">
+                                    <span></span><span></span><span></span>
+                                </div>
+                                <p>Loading security events...</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Active Sessions -->
+            <div>
+                <div class="card" style="height: 100%; max-height: 800px; display: flex; flex-direction: column;">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <i class="fas fa-users"></i>
+                            Active Sessions
+                        </div>
+                        <button class="btn btn-primary btn-sm" onclick="refreshSessions()">
+                            <i class="fas fa-sync-alt"></i>
+                        </button>
+                    </div>
+                    <div class="card-body" style="flex: 1; overflow: hidden; display: flex; flex-direction: column;">
+                        <div class="sessions-list" id="sessionsList">
+                            <div class="empty-state">
+                                <div class="loading">
+                                    <span></span><span></span><span></span>
+                                </div>
+                                <p>Loading active sessions...</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="refresh-indicator">
+            <i class="fas fa-sync-alt"></i> Auto-refresh every 3 seconds • Redis-powered session management
+        </div>
+    </div>
+
+    <!-- Revoke Modal -->
+    <div class="modal-overlay" id="revokeModal">
+        <div class="modal">
+            <div class="modal-header">
+                <i class="fas fa-exclamation-triangle"></i>
+                <h3>Revoke Session</h3>
+            </div>
+            <div class="modal-body">
+                <p style="margin-bottom: 16px;">You are about to terminate an active user session. This action is immediate and cannot be undone.</p>
+                <p><strong>Session ID:</strong> <span id="revokeSessionId" style="color: var(--primary-light); font-family: monospace;"></span></p>
+                <p><strong>IP Address:</strong> <span id="revokeSessionIp" style="color: #fff;"></span></p>
+                <p><strong>Device:</strong> <span id="revokeSessionDevice" style="color: #fff;"></span></p>
+                <div style="background: rgba(239, 68, 68, 0.1); border-left: 4px solid var(--danger); padding: 12px; margin-top: 16px; border-radius: 0 8px 8px 0;">
+                    <p style="color: var(--danger); margin: 0; font-weight: 600;"><i class="fas fa-exclamation-circle"></i> Warning</p>
+                    <p style="margin: 4px 0 0 0; font-size: 0.875rem;">The user will be immediately logged out and all tokens will be invalidated.</p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-ghost" onclick="closeRevokeModal()">Cancel</button>
+                <button class="btn btn-danger" onclick="confirmRevoke()">
+                    <i class="fas fa-ban"></i> Revoke Session
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Toast Notification -->
+    <div class="toast" id="toast">
+        <span id="toastMessage"></span>
+    </div>
+
+    <!-- Mermaid.js
+    <script type="module">
+        import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+        
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'dark',
+            themeVariables: {
+                darkMode: true,
+                background: '#0f172a',
+                primaryColor: '#6366f1',
+                primaryTextColor: '#ffffff',
+                primaryBorderColor: '#4f46e5',
+                lineColor: '#6366f1',
+                secondaryColor: '#1e293b',
+                tertiaryColor: '#334155',
+                fontFamily: '"Inter", sans-serif',
+                fontSize: '14px',
+                actorBkg: '#1e293b',
+                actorBorder: '#6366f1',
+                actorTextColor: '#ffffff',
+                actorLineColor: '#6366f1',
+                signalColor: '#94a3b8',
+                signalTextColor: '#e2e8f0',
+                noteBkgColor: '#334155',
+                noteBorderColor: '#6366f1',
+                noteTextColor: '#e2e8f0',
+                loopTextColor: '#e2e8f0',
+                activationBorderColor: '#6366f1',
+                activationBkgColor: '#1e293b',
+                sequenceNumberColor: '#ffffff',
+                labelBoxBkgColor: '#6366f1',
+                labelBoxBorderColor: '#4f46e5',
+                labelTextColor: '#ffffff',
+                sectionBkgColor: '#1e293b',
+                altSectionBkgColor: '#334155',
+                gridColor: '#334155',
+                textColor: '#e2e8f0',
+                mainBkg: '#1e293b',
+                secondBkg: '#334155'
+            },
+            sequence: {
+                diagramMarginX: 50,
+                diagramMarginY: 20,
+                actorMargin: 60,
+                width: 160,
+                height: 60,
+                boxMargin: 15,
+                boxTextMargin: 8,
+                noteMargin: 12,
+                messageMargin: 40,
+                mirrorActors: true,
+                showSequenceNumbers: true,
+                bottomMarginAdj: 1,
+                useMaxWidth: true,
+                rightAngles: false,
+                actorFontSize: 14,
+                actorFontFamily: '"Inter", sans-serif',
+                actorFontWeight: 600,
+                noteFontSize: 13,
+                noteFontFamily: '"Inter", sans-serif',
+                noteFontWeight: 500,
+                messageFontSize: 13,
+                messageFontFamily: '"JetBrains Mono", monospace',
+                messageFontWeight: 500
+            }
+        });
+    </script> -->
+
+    <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+    
+    mermaid.initialize({
+        startOnLoad: true,
+        theme: 'dark',
+        themeVariables: {
+            darkMode: true,
+            background: '#0f172a',
+            primaryColor: '#818cf8',
+            primaryTextColor: '#ffffff',
+            primaryBorderColor: '#6366f1',
+            lineColor: '#818cf8',
+            secondaryColor: '#334155',
+            tertiaryColor: '#475569',
+            fontFamily: '"Inter", sans-serif',
+            fontSize: '15px',
+            
+            // Actor styling
+            actorBkg: '#1e293b',
+            actorBorder: '#818cf8',
+            actorTextColor: '#ffffff',
+            actorLineColor: '#818cf8',
+            
+            // Signal/Message styling  
+            signalColor: '#e2e8f0',
+            signalTextColor: '#ffffff',
+            
+            // Note styling (IMPORTANT - High Contrast)
+            noteBkgColor: '#475569',
+            noteBorderColor: '#818cf8',
+            noteTextColor: '#ffffff',
+            
+            // Other colors
+            loopTextColor: '#ffffff',
+            activationBorderColor: '#818cf8',
+            activationBkgColor: '#334155',
+            sequenceNumberColor: '#ffffff',
+            labelBoxBkgColor: '#6366f1',
+            labelBoxBorderColor: '#818cf8',
+            labelTextColor: '#ffffff',
+            
+            // Background colors
+            mainBkg: '#1e293b',
+            secondBkg: '#334155',
+            altSectionBkgColor: '#475569',
+            gridColor: '#475569',
+            textColor: '#ffffff'
+        },
+        sequence: {
+            diagramMarginX: 50,
+            diagramMarginY: 30,
+            actorMargin: 80,
+            width: 180,
+            height: 65,
+            boxMargin: 15,
+            boxTextMargin: 10,
+            noteMargin: 15,
+            messageMargin: 45,
+            mirrorActors: true,
+            showSequenceNumbers: true,
+            bottomMarginAdj: 1,
+            useMaxWidth: true,
+            rightAngles: false,
+            actorFontSize: 16,
+            actorFontFamily: '"Inter", sans-serif',
+            actorFontWeight: 700,
+            noteFontSize: 15,
+            noteFontFamily: '"Inter", sans-serif',
+            noteFontWeight: 600,
+            messageFontSize: 14,
+            messageFontFamily: '"JetBrains Mono", monospace',
+            messageFontWeight: 500
+        }
+    });
+</script>
+
+    <!-- Custom JavaScript -->
+    <script src="/static/js/dashboard.js"></script>
+
+
+<!-- Fullscreen Diagram Modal -->
+<div class="diagram-modal" id="diagramModal">
+    <div class="diagram-modal-header">
+        <h3><i class="fas fa-project-diagram"></i> OAuth 2.0 Flow - Fullscreen View</h3>
+        <div class="diagram-controls">
+            <button class="diagram-control-btn" onclick="zoomDiagram(-0.1)" title="Zoom Out">
+                <i class="fas fa-minus"></i>
+            </button>
+            <span class="zoom-level" id="zoomLevel">100%</span>
+            <button class="diagram-control-btn" onclick="zoomDiagram(0.1)" title="Zoom In">
+                <i class="fas fa-plus"></i>
+            </button>
+            <button class="diagram-control-btn" onclick="resetZoom()" title="Reset Zoom">
+                <i class="fas fa-undo"></i>
+            </button>
+            <button class="diagram-control-btn" onclick="closeFullscreenDiagram()" title="Close">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+    </div>
+    <div class="diagram-modal-body" id="diagramModalBody">
+        <div class="mermaid-fullscreen" id="mermaidFullscreen"></div>
+    </div>
+</div>
+
+
+</body>
+</html>

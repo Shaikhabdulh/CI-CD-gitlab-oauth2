@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitLab Projects - Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <h2>🦊 GitLab Manager</h2>
+            <div class="nav-right">
+                <span class="user-info">
+                    {% if user.avatar_url %}
+                    <img src="{{ user.avatar_url }}" alt="Avatar" class="avatar">
+                    {% endif %}
+                    {{ user.name }}
+                </span>
+                <a href="{{ url_for('logout') }}" class="btn btn-secondary">Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="header">
+            <h1>Your Projects</h1>
+            <p>Total: {{ projects|length }} projects</p>
+        </div>
+
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="🔍 Search projects..." onkeyup="filterProjects()">
+        </div>
+
+        <div class="projects-grid" id="projectsGrid">
+            {% for project in projects %}
+            <div class="project-card" data-name="{{ project.name|lower }}">
+                <div class="project-header">
+                    <h3>{{ project.name }}</h3>
+                    <span class="visibility-badge visibility-{{ project.visibility }}">
+                        {{ project.visibility }}
+                    </span>
+                </div>
+                
+                {% if project.description %}
+                <p class="project-description">{{ project.description }}</p>
+                {% else %}
+                <p class="project-description empty">No description</p>
+                {% endif %}
+                
+                <div class="project-stats">
+                    <div class="stat">
+                        <span class="stat-icon">⭐</span>
+                        <span>{{ project.star_count }}</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-icon">🔱</span>
+                        <span>{{ project.forks_count }}</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-icon">📝</span>
+                        <span>{{ project.open_issues_count }}</span>
+                    </div>
+                </div>
+                
+                <div class="project-meta">
+                    {% if project.default_branch %}
+                    <span class="branch">📌 {{ project.default_branch }}</span>
+                    {% endif %}
+                    <span class="updated">Updated: {{ project.last_activity_at[:10] }}</span>
+                </div>
+                
+                <div class="project-actions">
+                    <a href="{{ project.web_url }}" target="_blank" class="btn btn-small">
+                        View on GitLab
+                    </a>
+                    {% if project.http_url_to_repo %}
+                    <button onclick="copyToClipboard('{{ project.http_url_to_repo }}')" class="btn btn-small btn-secondary">
+                        📋 Clone URL
+                    </button>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        {% if not projects %}
+        <div class="empty-state">
+            <h2>No projects found</h2>
+            <p>You don't have any projects yet. Create one on GitLab!</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <script>
+        function filterProjects() {
+            const input = document.getElementById('searchInput');
+            const filter = input.value.toLowerCase();
+            const grid = document.getElementById('projectsGrid');
+            const cards = grid.getElementsByClassName('project-card');
+            
+            for (let card of cards) {
+                const name = card.getAttribute('data-name');
+                if (name.includes(filter)) {
+                    card.style.display = '';
+                } else {
+                    card.style.display = 'none';
+                }
+            }
+        }
+
+        function copyToClipboard(text) {
+            navigator.clipboard.writeText(text).then(() => {
+                alert('Clone URL copied to clipboard!');
+            }).catch(err => {
+                console.error('Failed to copy:', err);
+            });
+        }
+    </script>
+</body>
+</html>

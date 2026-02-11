@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitLab OAuth Manager</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <div class="login-box">
+            <h1>🦊 GitLab OAuth Manager</h1>
+            <p>Manage your GitLab projects with OAuth 2.0 authentication</p>
+            
+            <div class="features">
+                <div class="feature">
+                    <span class="icon">🔐</span>
+                    <span>Secure OAuth 2.0 with PKCE</span>
+                </div>
+                <div class="feature">
+                    <span class="icon">📁</span>
+                    <span>View all your projects</span>
+                </div>
+                <div class="feature">
+                    <span class="icon">⚡</span>
+                    <span>Fast API backend</span>
+                </div>
+            </div>
+            
+            <a href="{{ url_for('login') }}" class="btn btn-primary">
+                Login with GitLab
+            </a>
+        </div>
+    </div>
+</body>
+</html>
